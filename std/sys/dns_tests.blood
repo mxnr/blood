@@ -91,8 +91,11 @@ test "dns_validate_host rejects empty, >253 bytes, NUL, whitespace and control b
     assert is_invalid_host("a\x1fb")
     assert is_invalid_host("a\x7fb")
 
-    // Exactly 253 bytes and ordinary hostnames / IP literals pass validation.
+    // Exactly 253 bytes, a 254-byte absolute name (253 bytes plus the trailing dot), and ordinary
+    // hostnames / IP literals pass validation.
     assert !is_invalid_host(repeat_char("a", 253))
+    assert !is_invalid_host("${repeat_char("a", 253)}.")
+    assert is_invalid_host("${repeat_char("a", 254)}.")
     assert !is_invalid_host("localhost")
     assert !is_invalid_host("example.test")
     assert !is_invalid_host("127.0.0.1")

@@ -179,10 +179,13 @@ pub fn std.sys.addrinfo_layout() -> std.sys.AddrInfoLayout {
     std.sys.addrinfo_layout_for_os(std.os.target())
 }
 
-/// Validates `host` before any resolver call: rejects empty, `> 253` bytes, embedded NUL,
-/// ASCII whitespace (`<= 0x20`), and DEL (`0x7f`) with `DnsError.InvalidHost`.
+/// Validates `host` before any resolver call: rejects empty, `> 253` bytes (or `> 254` for an
+/// absolute name ending in `.`), embedded NUL, ASCII whitespace (`<= 0x20`), and DEL (`0x7f`)
+/// with `DnsError.InvalidHost`.
 pub fn std.sys.dns_validate_host(host: str) fails { std.sys.DnsError } {
-    if host.len == 0 || host.len > std.sys.DNS_MAX_HOST_LEN {
+    if host.len == 0 { fail std.sys.DnsError.InvalidHost { host: host.clone() } }
+    let max_len: u64 = if host.byte(host.len - 1) == '.' { std.sys.DNS_MAX_HOST_LEN + 1 } else { std.sys.DNS_MAX_HOST_LEN }
+    if host.len > max_len {
         fail std.sys.DnsError.InvalidHost { host: host.clone() }
     }
     for i in 0..host.len {
