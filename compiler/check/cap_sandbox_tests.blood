@@ -1625,7 +1625,7 @@ test "cap sandbox diags: .Ffi manifest cap guidance, plain fn closure hint, par_
     let named_needs = cs_status(w_par, "namespace app; fn run(xs: [u64]) -> u64 needs { std.tasks.Tasks, std.sys.Fs } { std.tasks.par_map(xs, app.check_one) }", CS_APP, "app.run")
     assert named_needs.contains("rej:service_wiring:") && named_needs.contains("`std.sys.Fs`") && named_needs.contains("Shareable")
     let plain_needs = cs_status(w_par, "namespace app; fn run() -> u64 needs { std.sys.Fs } { app.take_fn(app.check_one) }", CS_APP, "app.run")
-    assert plain_needs.contains("rej:second_class_closure:") && plain_needs.contains("{ x => check_one(x) }")
+    assert plain_needs.contains("rej:second_class_closure:") && plain_needs.contains("{ x => app.check_one(x) }")
     let named_gen = cs_status(w_par, "namespace app; fn run(xs: [u64]) -> u64 needs { std.tasks.Tasks } { std.tasks.par_map(xs, app.id_gen) }", CS_APP, "app.run")
     assert named_gen.contains("rej:convention_mismatch:")
     assert cs_status(w_par, "namespace app; fn run(xs: [u64]) -> u64 needs { std.tasks.Tasks } { std.tasks.par_map(xs, app.count_gen) }", CS_APP, "app.run") == "ok"
@@ -1656,6 +1656,15 @@ test "cap sandbox diags: .Ffi manifest cap guidance, plain fn closure hint, par_
 /// check that then judges the layer wired at that call lives in `compiler/own/crossing.blood`
 /// (`sig_crossing_tests` unit-tests `par_map`'s `CallbackShareable` formal, `conc_tests` the
 /// layer-state cases).
+test "second_class_closure hint suggests a qualified callable in its closure literal" {
+    let w = cs_world("std.text", "namespace std.text;\npub fn len(s: str) -> u64 = @intrinsic(\"str_len\")\n", "std/text_mock.blood")?
+    cs_world_add(mut w, "app", "namespace app;\nstruct Q { a: u64 }\nfn Q.checked(q: Q) -> u64 requires q.a > 0u64 { q.a }\nfn apply_q(q: Q, f: Q -> u64) -> u64 { f(q) }\nfn apply_s(s: str, f: str -> u64) -> u64 { f(s) }\n", CS_APP)?
+    let q_res = cs_status(w, "namespace app; fn entry_q(q: app.Q) -> u64 { app.apply_q(q, app.Q.checked) }", CS_APP, "app.entry_q")
+    assert q_res.starts_with("rej:second_class_closure:") && q_res.contains("{ x => app.Q.checked(x) }")
+    let s_res = cs_status(w, "namespace app; fn entry_s(s: str) -> u64 { app.apply_s(s, std.text.len) }", CS_APP, "app.entry_s")
+    assert s_res.starts_with("rej:second_class_closure:") && s_res.contains("{ x => std.text.len(x) }")
+}
+
 test "#280: par_map forwards a std.tasks.Tasks need and still refuses another service" {
     let w = cs_world(
         "std.tasks",

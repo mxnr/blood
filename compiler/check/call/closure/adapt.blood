@@ -18,7 +18,8 @@ priv fn named_fn_closure_msg(env: Env, is_tasks: bool, f: Target, arity: u64, ha
         if parts.len() > 0 { parts[parts.len() - 1].clone() } else { raw }
     } else { "my_fn" }
     let ps = closure_example_params(arity)
-    let lit = if arity == 0u64 { "{ => $fname() }" } else { "{ $ps => $fname($ps) }" }
+    let callee = if raw != "" { raw.clone() } else { fname.clone() }
+    let lit = if arity == 0u64 { "{ => $callee() }" } else { "{ $ps => $callee($ps) }" }
     let why = if has_needs {
         let par_note = if is_tasks {
             " (note: `par_map` / parallel task closures cannot capture non-`Shareable` ambient services such as `std.sys.Fs`)"
