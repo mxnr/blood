@@ -188,6 +188,16 @@ test "look_at_rh and look_to_rh obey +Y-up -Z-forward and stay valid at poles" {
     assert math.Mat4.look_to_rh(math.Vec3.ZERO, math.Vec3.new(std.f32.NAN, 0.0, -1.0), math.Vec3.Y) == math.Mat4.IDENTITY
 }
 
+test "look_to_rh keeps its basis orthonormal when up is nearly parallel to dir" {
+    let dir = math.Vec3.new(-0.3, -0.7, -1.00001)
+    let view = math.Mat4.look_to_rh(math.Vec3.ZERO, dir, math.Vec3.new(0.3, 0.7, 1.0))
+    let p = view.transform_point3(dir.normalize_or_zero().scale(1000.0))
+    assert p.x.abs() < 0.001
+    assert near32(view.determinant(), 1.0, 1.0e-5)
+    let right_dot_back = view.x_axis.x * view.z_axis.x + view.x_axis.y * view.z_axis.y + view.x_axis.z * view.z_axis.z
+    assert right_dot_back.abs() < 1.0e-5
+}
+
 test "projections map explicit clip-space depth ranges" {
     let fov = std.f32.PI * 0.5
     let p_zo = math.Mat4.perspective_rh_zo(fov, 2.0, 1.0, 100.0)

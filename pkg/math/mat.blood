@@ -1010,21 +1010,37 @@ pub fn Mat4.try_inverse(m: Mat4) -> Option<Mat4> {
 /// parallel to `dir` falls back to an orthonormal right-handed basis without roll blow-up.
 pub fn Mat4.look_to_rh(eye: Vec3, dir: Vec3, up: Vec3) -> Mat4 {
     if !eye.is_finite() || !up.is_finite() { return Mat4.IDENTITY }
-    let f = match dir.try_normalize() {
-        .Some(v) => v
-        .None => return Mat4.IDENTITY
-    }
-    let raw_s = f.cross(up.normalize_or_zero())
-    let cand_s = if raw_s.length_sq() < 1.0e-12 {
-        let ref_axis = if f.x.abs() < 0.9 { Vec3.X } else { Vec3.Z }
-        ref_axis.sub(f.scale(ref_axis.dot(f)))
+    // Normalize and cross in f64: a nearly parallel `up` cancels most digits of the f32 cross
+    // product, which would leave the view basis visibly skewed instead of falling back at poles.
+    let dx = dir.x.to_f64(); let dy = dir.y.to_f64(); let dz = dir.z.to_f64()
+    let dl = dx * dx + dy * dy + dz * dz
+    if !(dl > 0.0) || !std.f64.is_finite(dl) { return Mat4.IDENTITY }
+    let dinv = 1.0 / std.f64.sqrt(dl)
+    let fx = dx * dinv; let fy = dy * dinv; let fz = dz * dinv
+    let ux0 = up.x.to_f64(); let uy0 = up.y.to_f64(); let uz0 = up.z.to_f64()
+    let ul = ux0 * ux0 + uy0 * uy0 + uz0 * uz0
+    let uinv: f64 = if ul > 0.0 && std.f64.is_finite(ul) { 1.0 / std.f64.sqrt(ul) } else { 0.0 }
+    let ux = ux0 * uinv; let uy = uy0 * uinv; let uz = uz0 * uinv
+    let cx = fy * uz - fz * uy
+    let cy = fz * ux - fx * uz
+    let cz = fx * uy - fy * ux
+    let cl = cx * cx + cy * cy + cz * cz
+    let (sx, sy, sz): (f64, f64, f64) = if cl < 1.0e-12 {
+        let use_x = fx > -0.9 && fx < 0.9
+        let ref_x: f64 = if use_x { 1.0 } else { 0.0 }
+        let ref_z: f64 = if use_x { 0.0 } else { 1.0 }
+        let dot = fx * ref_x + fz * ref_z
+        let px = ref_x - fx * dot; let py = -fy * dot; let pz = ref_z - fz * dot
+        let pl = std.f64.sqrt(px * px + py * py + pz * pz)
+        if !(pl > 0.0) || !std.f64.is_finite(pl) { return Mat4.IDENTITY }
+        let pinv = 1.0 / pl
+        (px * pinv, py * pinv, pz * pinv)
     } else {
-        raw_s
+        let cinv = 1.0 / std.f64.sqrt(cl)
+        (cx * cinv, cy * cinv, cz * cinv)
     }
-    let s = match cand_s.try_normalize() {
-        .Some(v) => v
-        .None => return Mat4.IDENTITY
-    }
+    let s = Vec3.new(sx.to_f32(), sy.to_f32(), sz.to_f32())
+    let f = Vec3.new(fx.to_f32(), fy.to_f32(), fz.to_f32())
     let u = s.cross(f)
     let tr = Vec3.new(-s.dot(eye), -u.dot(eye), f.dot(eye))
     if !tr.is_finite() { return Mat4.IDENTITY }
