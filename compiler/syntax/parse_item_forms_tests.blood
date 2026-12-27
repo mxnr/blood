@@ -497,17 +497,17 @@ test "named budget arguments take a colon and the legacy equals form still parse
     assert b.args[0].key == "" && legacy.exprs[b.args[0].value.index()].kind is SurfaceExprKind.Assign
 }
 
-test "a Rust #[ attribute gets a one-line fix hint naming its @ spelling" {
+test "a Rust #[ attribute gets a one-line hint pointing at Blood @ attributes" {
     let derive = ""
     try { let _ = parse("#[derive(Eq)]\nstruct S {}")?; () } catch {
         Rejected { diags } => { assert diags.len() > 0 && diags[0].code is Code.Syntax; derive = refusal_word(diags[0]) }
     }
-    assert derive.contains("Blood uses") && derive.contains("not `#[...]`") && derive.contains("write `@derive(Eq)`")
+    assert derive == "Blood uses `@...` attributes, not `#[...]`"
     let inline = ""
     try { let _ = parse("fn f() -> u64 { #[inline] 1u64 }")?; () } catch {
         Rejected { diags } => { assert diags.len() > 0 && diags[0].code is Code.Syntax; inline = refusal_word(diags[0]) }
     }
-    assert inline.contains("write `@inline`")
+    assert inline == "Blood uses `@...` attributes, not `#[...]`"
 }
 
 test "named target arguments take a colon and the legacy equals form still parses" {

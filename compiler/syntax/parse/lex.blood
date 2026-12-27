@@ -511,25 +511,11 @@ pub fn lex_number_unsigned_ok(s: str) -> bool {
     } catch { Rejected {} => false }
 }
 
-/// The replacement a Rust `#[attr]` deserves in the fix hint: the attribute's own text behind an
-/// `@` (`#[derive(Copy)]` -> `@derive(Copy)`), read to its closing `]` or the end of its line.
-/// `@name` stands in when the brackets carry no name, so the hint always names a shape.
-priv fn rust_attr_fix(src: str, lo: u64) -> str {
-    let bytes: [u8] = src
-    let n = bytes.len
-    let start = lo + 2u64
-    let i = start
-    while i < n && bytes[i] != ']' && bytes[i] != '\n' && bytes[i] != '\r' { i = i + 1u64 }
-    if i == start { return "@name" }
-    let out: str = "@"
-    out.push(src[start..i]); out
-}
-
 /// Reject noncanonical prefixes and scan variable-length hash pins before
 /// looking for fixed punctuation in the lexical schema.
 @inline
 @overflow(wrap)
-priv fn lex_mark(src: str, bytes: [u8], lo: u64, b: u8) -> (Tok, u64) fails { Rejected } {
+priv fn lex_mark(_src: str, bytes: [u8], lo: u64, b: u8) -> (Tok, u64) fails { Rejected } {
     let n = bytes.len
     let next: u8 = if lo + 1u64 < n { bytes[lo + 1u64] } else { 0u8 }
     match b {
@@ -567,7 +553,7 @@ priv fn lex_mark(src: str, bytes: [u8], lo: u64, b: u8) -> (Tok, u64) fails { Re
             fail parse_gap(lo.to_u32(), "Blood has no `/*` block comments; write each line as a `//` comment")
         } else { (Tok.Punct { p: Punct.Slash }, lo + 1u64) },
         '#' => if next == '[' {
-            fail parse_gap(lo.to_u32(), "Blood uses `@...` attributes, not `#[...]` — write `${rust_attr_fix(src, lo)}`")
+            fail parse_gap(lo.to_u32(), "Blood uses `@...` attributes, not `#[...]`")
         } else {
             fail parse_gap(lo.to_u32(), "`#` starts no Blood token; attributes are written `@name(k: v)`")
         },
