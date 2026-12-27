@@ -233,6 +233,9 @@ priv fn suggest_long_in(s: cli.Spec, cmd: cli.CmdId, name: str, allow_exact: boo
             },
         }
     }
+    if !option_declared(s, path, "help", OptKind.Long) { near.offer("help") { true } }
+    if !option_declared(s, path, "help-all", OptKind.Long) { near.offer("help-all") { true } }
+    if s.version.len > 0 && !option_declared(s, path, "version", OptKind.Long) { near.offer("version") { true } }
     match near.answer() {
         .Some(hit) => .Some("--$hit"),
         .None => .None,

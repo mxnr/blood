@@ -1281,6 +1281,33 @@ test "an adjacent swap costs one edit" {
     assert (suggest_distance("verbos", "verbose", 0) ?? 99) == 99
 }
 
+test "suggest_long_in offers built-in --help, --help-all and --version" {
+    let base = cli.root("tool", "")
+    let _ = cli.arg(mut base, cli.ROOT_CMD, "verbose", cli.Kind.Flag, cli.Attrs {
+        role: cli.ArgRole.Flag { long: "verbose" },
+    })
+    let versioned = cli.with_version(move base, "1.0")
+    assert suggest_long_in(versioned, cli.ROOT_CMD, "verison", false) == Option.Some("--version")
+    assert suggest_long_in(versioned, cli.ROOT_CMD, "vresion", false) == Option.Some("--version")
+    assert suggest_long_in(versioned, cli.ROOT_CMD, "hlep", false) == Option.Some("--help")
+    assert suggest_long_in(versioned, cli.ROOT_CMD, "hepl", false) == Option.Some("--help")
+    assert suggest_long_in(versioned, cli.ROOT_CMD, "help-al", false) == Option.Some("--help-all")
+    assert suggest_long_in(versioned, cli.ROOT_CMD, "verbos", false) == Option.Some("--verbose")
+    assert match unknown_flag_error(versioned, cli.ROOT_CMD, "--verison") {
+        cli.ParseError.UnknownFlag { suggestion, .. } => suggestion == Option.Some("--version"),
+        _ => false,
+    }
+
+    let plain = cli.root("tool", "")
+    let _ = cli.arg(mut plain, cli.ROOT_CMD, "verbose", cli.Kind.Flag, cli.Attrs {
+        role: cli.ArgRole.Flag { long: "verbose" },
+    })
+    assert suggest_long_in(plain, cli.ROOT_CMD, "verison", false) == Option.Some("--verbose")
+    assert suggest_long_in(plain, cli.ROOT_CMD, "vresion", false) is Option.None
+    assert suggest_long_in(plain, cli.ROOT_CMD, "hlep", false) == Option.Some("--help")
+    assert suggest_long_in(plain, cli.ROOT_CMD, "hepl", false) == Option.Some("--help")
+}
+
 test "suggest_long_in skips an empty long spelling and its --no- negation" {
     let s = cli.root("app", "")
     s.args.push(cli.Arg {
