@@ -194,6 +194,18 @@ describe("overlayGitHubReleases", () => {
 
     await expect(
       overlayGitHubReleases(local, {
+        fetchImpl: stub(() => Response.json([null])),
+      }),
+    ).rejects.toThrow("expected release objects")
+
+    await expect(
+      overlayGitHubReleases(local, {
+        fetchImpl: stub(() => Response.json([{}])),
+      }),
+    ).rejects.toThrow("missing required release fields")
+
+    await expect(
+      overlayGitHubReleases(local, {
         expectedTag: "v0.0.26",
         fetchImpl: stub(() => Response.json([
           { tag_name: "v0.0.26", draft: true, prerelease: false, body: "# Blood 0.0.26\n\nDraft.\n" },

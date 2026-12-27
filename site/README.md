@@ -8,7 +8,7 @@ bun test
 bun watch.ts
 ```
 
-Serve `./dist/assets` and open `/`. The page keeps the reader's sound choice. `MUTE=1 bun build.ts` starts it muted. Try
+Serve `./dist/assets` and open `/`. The page keeps the reader's sound choice. `MUTE=1 bun build.ts` starts it muted. Set `CHANGELOG_GITHUB=1` (with optional `GITHUB_TOKEN` and `EXPECTED_RELEASE_TAG=vX.Y.Z`) to overlay newer published stable GitHub Releases onto `releases/v*.md` when building `/changelog`; the build fails if the fetch fails or the expected tag is missing. Try
 `/?derive=soa#meta` to drag a star. `watch.ts` runs `build.ts` with `WATCH=1` to inject `reload.js` and write `build.txt`; a one-shot `bun build.ts` omits both so the page does not poll.
 
 `build.ts` also renders the whole page into `index.html` (`prerender.tsx`), so people and

@@ -2374,6 +2374,9 @@ jobs:
           CHANNEL: ${{ needs.release-head-check.outputs.channel }}
         run: .github/release/compiler-release-head.sh "$GH_REPO" "$TAG"
 
+  # The released commit still has its notes under releases/pending/ (compiler-seed-pr.sh
+  # archives releases/<tag>.md to dev later, not to production), so deploy-site overlays
+  # the just-published GitHub Release via CHANGELOG_GITHUB=1 right after publish succeeds.
   site:
     name: Deploy website changelog
     needs: [plan, publish]

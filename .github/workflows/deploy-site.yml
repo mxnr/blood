@@ -52,6 +52,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    outputs:
+      artifact_name: ${{ steps.bundle.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,6 +62,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
+          no-cache: true
 
       - name: Build and test site
         working-directory: site
@@ -85,6 +88,14 @@ jobs:
           fi
           grep -qF "id=\"${EXPECTED_TAG}\"" site/dist/assets/changelog.html
 
+      - name: Name site bundle
+        id: bundle
+        if: >-
+          github.event_name != 'pull_request' &&
+          github.repository == 'anomalyco/blood' &&
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production')
+        run: echo "name=site-dist-${GITHUB_REF_NAME}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
       - name: Upload site bundle
         if: >-
           github.event_name != 'pull_request' &&
@@ -92,7 +103,7 @@ jobs:
           (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: site-dist-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.bundle.outputs.name }}
           path: |
             site/dist/assets
             site/dist/worker
@@ -126,7 +137,7 @@ jobs:
       - name: Download site bundle
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: site-dist-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.build.outputs.artifact_name }}
           path: site/dist
 
       - name: Verify site bundle layout

@@ -446,10 +446,18 @@ export async function overlayGitHubReleases(
     : null
 
   for (const item of payload) {
-    if (!item || typeof item !== "object") continue
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new Error("Invalid GitHub releases response: expected release objects")
+    }
     const rec = item as { tag_name?: unknown; draft?: unknown; prerelease?: unknown; body?: unknown }
-    if (rec.draft !== false || rec.prerelease !== false) continue
-    if (typeof rec.tag_name !== "string" || !STABLE_TAG_RE.test(rec.tag_name)) continue
+    if (typeof rec.tag_name !== "string" || typeof rec.draft !== "boolean" || typeof rec.prerelease !== "boolean") {
+      throw new Error("Invalid GitHub releases response: missing required release fields")
+    }
+    if (rec.body !== null && rec.body !== undefined && typeof rec.body !== "string") {
+      throw new Error("Invalid GitHub releases response: invalid release body")
+    }
+    if (rec.draft || rec.prerelease) continue
+    if (!STABLE_TAG_RE.test(rec.tag_name)) continue
     if (typeof rec.body !== "string" || rec.body.trim().length === 0) continue
     if (byTag.has(rec.tag_name)) continue
     const isNewer = newestLocal === null || compareSemverDesc(rec.tag_name, newestLocal) < 0
