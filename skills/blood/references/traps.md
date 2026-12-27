@@ -42,7 +42,7 @@ Common diagnostics and CLI refusals:
 | (a CLI refusal, no code) | ``--read-only-store needs an accepted head; run `blood check` first`` | the selected store has no accepted snapshot; run `blood check` without `--read-only-store` first, or verify `--db` / `$BLOOD_DB` |
 | `duplicate_definition` | one name declared twice in a scope | rename or delete one |
 | `second_class_closure` | ``a parameter written `T -> R` can only be called, or passed on to another one ..`` | to store or return it, declare the parameter as `fn(T) -> R`: callers can then pass only functions and closures with no captures, `needs` or `fails` |
-| `unsupported:closure` | ``unsupported closure: a closure or function can be stored or returned only as a `fn(T) -> R` ..`` | write that type if it captures nothing (`let f: fn(u64) -> u64 = { x => x + 1 }`); pass one that captures straight to a call whose parameter is `T -> R` |
+| (no code) | ``unsupported closure: a closure or function can be stored or returned only as a `fn(T) -> R` ..`` | write that type if it captures nothing (`let f: fn(u64) -> u64 = { x => x + 1 }`); pass one that captures straight to a call whose parameter is `T -> R` |
 | `syntax_error` | ``trailing brace closure cannot be written unparenthesized in a condition`` (or ``in a `for` header``, ``in a `match` header``) | parenthesize the callback or call in `if`, `while`, `for`, and `match` headers: `if f({ x => ... }) { ... }` or `if (f { x => ... }) { ... }`; for a zero-arg trailing brace closure write `retry() { ... }` or `retry { => ... }` so `{ ... }` is not parsed as a struct literal or block |
 | `infinite_loop_without_type` | an `infinite loop without type` refusal | give the `loop` a `break` or a `return` path |
 | `moved_read_param` | `[access] rejected ... at file.blood:<line>:<col>` with a real span | a read parameter cannot be stored, returned, or passed as an owned value: `move` the parameter or copy the value, and see `references/language.md` |
@@ -57,8 +57,8 @@ initializer failed keeps its declared type, and `[lower] unsupported construct: 
 
 ## Runtime traps
 
-A trap can surface through `blood test` as one failed row (`fail 101 blood trap: bounds_check in
-#<fn hash> (expr N)`) and a native binary exits 101 or 1. Some common codes:
+A trap can surface through `blood test` as a failed row (`fail cases=1: blood trap: bounds_check
+in <pkg>:<fn> at <file>:<line>: ...`) and a native binary exits 101 or 1. Common codes:
 
 - `integer_overflow`: integer `+`, `-`, `*` and unary `-` are checked by default in dev and
   release builds. `@overflow(wrap)` wraps these operations and masks shift counts. Signed
