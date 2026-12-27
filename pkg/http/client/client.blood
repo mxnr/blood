@@ -611,7 +611,7 @@ pub fn http.parse_reply_head_span(rx: [u8], head_only: bool) -> http.ReplyHeadSp
     let d0: u8 = rx[9u64] - 48u8
     let d1: u8 = rx[10u64] - 48u8
     let d2: u8 = rx[11u64] - 48u8
-    if d0 == 0 || d0 > 9 || d1 > 9 || d2 > 9 || status_end == 12 || rx[12] != ' ' {
+    if d0 == 0 || d0 > 9 || d1 > 9 || d2 > 9 || (status_end > 12u64 && rx[12] != ' ') {
         if line_end_of(rx, 9u64, 12u64) < 12u64 { fail http.BadReply { at: 0u64 } }
         fail http.BadReply { at: 9u64 }
     }

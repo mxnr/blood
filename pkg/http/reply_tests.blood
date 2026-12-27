@@ -117,6 +117,10 @@ test "a reply's status is three digits" {
     assert reply_said("HTTP/1.1 :00 Colon\r\n\r\n") == "bad 9"
     assert reply_said("HTTP/1.1 1000 Long\r\n\r\n") == "bad 9"
     assert reply_said("HTTP/1.1 099 Small\r\n\r\n") == "bad 9"
+    assert reply_said("HTTP/1.1 200\r\nContent-Length: 2\r\n\r\nok") == "200 ok"
+    assert reply_said("HTTP/1.0 404\r\n\r\n") == "404 "
+    assert reply_said("HTTP/1.1 200 \r\nContent-Length: 0\r\n\r\n") == "200 "
+    assert reply_said("HTTP/1.1 200OK\r\n\r\n") == "bad 9"
 }
 
 /// The `Host` line of a `GET` to `example.com` on `port`, over `scheme`.

@@ -215,7 +215,7 @@ test "HTTP/1.1 chunk size beyond the span limit is never truncated across a spli
 }
 
 test "HTTP/1.1 status separators, malformed Connection, missing CRLF and nonempty 205 fail closed" {
-    for wire in ["HTTP/1.1 200\r\n\r\n", "HTTP/1.1 200 OK\r\nConnection: not valid\r\n\r\n",
+    for wire in ["HTTP/1.1 200 OK\r\nConnection: not valid\r\n\r\n",
                  "HTTP/1.1 205 Reset Content\r\nContent-Length: 1\r\n\r\nx",
                  "HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\n\r\n"] {
         let got: Option<Reply> = try parse_reply(wire, false)
