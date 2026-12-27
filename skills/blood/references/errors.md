@@ -67,8 +67,8 @@ The parser can report a specific code such as `unclosed_delimiter` or fall back 
 | `ambiguous_provider` | two providers supply the same service | provide one |
 | `provider_cycle` | providers that need each other | remove the cycle |
 | `invalid_error_type` | a `fails` entry that is not an error type | name a struct or enum |
-| `unhandled_failure` | a failure a `try` or function does not handle or declare | catch it, or add it to `fails` |
-| `undeclared_failure` | a `fail` of a type the signature does not name | add it to `fails` |
+| `unhandled_failure` | a failure a `try` or function does not handle or declare, including a `fail` of a type the signature does not name | catch it, or add it to `fails` |
+| `undeclared_failure` | a `fail` in a callback or other body without a `fails` clause of its own | handle it inside that body |
 | `unreachable_catch_arm` | a catch arm for a failure the body cannot raise | delete it, or fix the body |
 | `untyped_literal` | a bare literal with no type from its slot, suffix or use | annotate the binding, or write `1u64` |
 | `literal_out_of_range` | a literal outside its type's range | widen the type, or fix the value |
@@ -82,7 +82,7 @@ The parser can report a specific code such as `unclosed_delimiter` or fall back 
 | `let_else_falls_through` | a `let ... else` block that does not diverge | end it in `fail`, `break` or `continue` |
 | `unbound_name` | a name nothing declares, or a private name outside its home | fix the spelling or the full path |
 | `unclosed_delimiter` | a `(`, `[` or `{` with no partner | close it |
-| `old_syntax` | a form Blood replaced (e.g. an `as` cast) | write the form the message names; for supported legacy forms, see `blood rewrite` and `blood guide upgrading` |
+| `old_syntax` | a form Blood replaced (e.g. `let mut`, `recur`, `region`) | write the form the message names; for supported legacy forms, see `blood rewrite` and `blood guide upgrading` |
 | `unterminated_string` | a string literal with no closing quote | close it |
 | `duplicate_definition` | one name declared twice in a scope | rename or delete one |
 | `not_built_yet` | a construct that parses but is not implemented | use the shape the message names |
