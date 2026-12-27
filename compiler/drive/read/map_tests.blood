@@ -1029,3 +1029,27 @@ test "map --sig filters outline, hotspots, smells, and deps by pattern without -
         }
     }
 }
+
+test "qv2_resolve_build_cmd refuses outputs and headers over Blood source paths" {
+    provide { std.os.Libc } {
+        let mem = blood.drive_core.mem_files()
+        blood.drive_core.disk_replace(mut mem, "package.blood", ct_bytes("Package { name: \"app\", entry: \"app.main\" }\n"))?
+        blood.drive_core.disk_replace(mut mem, "main.blood", ct_bytes("namespace app\npub fn main() {}\n"))?
+        for out in ["main.blood", "./main.blood", "sub/other.blood", "package.blood", "main.\u{1FA78}"] {
+            let res = qv2_resolve_build_cmd(mut mem, ".", .Build { entry: "app.main", out: out.clone(), target: "", dev: true, kind: .Executable }, ".")
+            assert match res {
+                .Err { error } => error.contains("Blood source or manifest"),
+                _ => false,
+            }
+        }
+        let hdr = qv2_resolve_build_cmd(mut mem, ".", .Build { entry: "app.main", out: "libapp.so", target: "", dev: true, kind: .CDylib, emit_header: .Some("main.blood") }, ".")
+        assert match hdr {
+            .Err { error } => error.contains("Blood source or manifest"),
+            _ => false,
+        }
+        let ok = qv2_resolve_build_cmd(mut mem, ".", .Build { entry: "app.main", out: "app.bin", target: "", dev: true, kind: .Executable }, ".")
+        assert ok is .Ok(.Build { out: "app.bin", .. })
+        let ir = qv2_resolve_build_cmd(mut mem, ".", .Build { entry: "app.main", out: "main.blood", target: "", dev: true, kind: .Executable, emit_ir: true }, ".")
+        assert ir is .Ok(.Build { emit_ir: true, .. })
+    }
+}
