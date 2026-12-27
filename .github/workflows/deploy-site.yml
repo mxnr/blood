@@ -5,26 +5,110 @@ on:
     branches: [dev, production]
     paths:
       - "site/**"
+      - "releases/v*.md"
+      - ".github/workflows/deploy-site.yml"
+      - ".github/release/cloudflare-token.sh"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "site/**"
+      - "releases/v*.md"
       - ".github/workflows/deploy-site.yml"
       - ".github/release/cloudflare-token.sh"
   workflow_dispatch:
+    inputs:
+      expected_tag:
+        description: "Optional stable release tag (for example v0.0.25) required in /changelog"
+        required: false
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      expected_tag:
+        description: "Optional stable release tag (for example v0.0.25) required in /changelog"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-site-${{ github.ref_name }}
-  cancel-in-progress: false
+  group: deploy-site-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  BUN_VERSION: "1.5.0"
   THERMITE_VERSION: "0.0.6"
   THERMITE_SHA256: "dbc559c2c3b11aa2522235a22ae660dd5a069b0cf624a8c04204fe17e551cde8"
 
 jobs:
+  build:
+    name: build and test site
+    if: >-
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Build and test site
+        working-directory: site
+        env:
+          CHANGELOG_GITHUB: ${{ github.event_name != 'pull_request' && '1' || '0' }}
+          EXPECTED_RELEASE_TAG: ${{ inputs.expected_tag || '' }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          bun run build
+          bun test
+
+      - name: Verify expected tag in built changelog
+        if: (inputs.expected_tag || '') != ''
+        env:
+          EXPECTED_TAG: ${{ inputs.expected_tag || '' }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$EXPECTED_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid expected_tag: $EXPECTED_TAG" >&2
+            exit 1
+          fi
+          grep -qF "id=\"${EXPECTED_TAG}\"" site/dist/assets/changelog.html
+
+      - name: Upload site bundle
+        if: >-
+          github.event_name != 'pull_request' &&
+          github.repository == 'anomalyco/blood' &&
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: site-dist-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            site/dist/assets
+            site/dist/worker
+          if-no-files-found: error
+          include-hidden-files: false
+          retention-days: 1
+
   deploy:
     name: deploy ${{ github.ref_name }}
-    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production'
+    needs: [build]
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.repository == 'anomalyco/blood' &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production')
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     environment: ${{ github.ref_name }}
     permissions:
       id-token: write
@@ -33,28 +117,49 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/release/cloudflare-token.sh
+            site/thermite.js
+            site/thermite.lock
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - name: Download site bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: site-dist-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: site/dist
 
-      - name: Build site
-        working-directory: site
+      - name: Verify site bundle layout
         run: |
-          bun install --frozen-lockfile
-          bun run build
+          set -euo pipefail
+          test -f site/dist/worker/index.js
+          test -f site/dist/assets/index.html
+          test -f site/dist/assets/changelog.html
 
       - name: Configure AWS credentials
+        id: aws
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: arn:aws:iam::604439173067:role/github/blood-${{ github.ref_name }}
           role-session-name: blood-site-${{ github.run_id }}
+          role-duration-seconds: 900
           aws-region: us-east-1
+          output-env-credentials: false
+          output-credentials: true
 
       - name: Select account
         id: account
         run: |
+          set -euo pipefail
           case "$GITHUB_REF_NAME" in
-            dev) echo "id=d8e944f537ceef3f06a5bd3aec1d7a53" >> "$GITHUB_OUTPUT" ;;
-            production) echo "id=15d29c8639fd3733b1b5486a2acfd968" >> "$GITHUB_OUTPUT" ;;
+            dev)
+              echo "id=d8e944f537ceef3f06a5bd3aec1d7a53" >> "$GITHUB_OUTPUT"
+              echo "host=dev.blood-lang.org" >> "$GITHUB_OUTPUT"
+              ;;
+            production)
+              echo "id=15d29c8639fd3733b1b5486a2acfd968" >> "$GITHUB_OUTPUT"
+              echo "host=blood-lang.org" >> "$GITHUB_OUTPUT"
+              ;;
             *) exit 1 ;;
           esac
 
@@ -62,6 +167,9 @@ jobs:
         id: cloudflare-token
         run: bash .github/release/cloudflare-token.sh
         env:
+          AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
           CLOUDFLARE_ACCOUNT_ID: ${{ steps.account.outputs.id }}
 
       - name: Install Thermite
@@ -89,3 +197,25 @@ jobs:
           thermite lock
           thermite plan --stage "$STAGE"
           thermite apply --stage "$STAGE" --yes
+
+      - name: Verify live /changelog
+        if: (inputs.expected_tag || '') != ''
+        env:
+          HOST: ${{ steps.account.outputs.host }}
+          EXPECTED_TAG: ${{ inputs.expected_tag || '' }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$EXPECTED_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid expected_tag: $EXPECTED_TAG" >&2
+            exit 1
+          fi
+          body="$RUNNER_TEMP/changelog.html"
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 10 -H "Cache-Control: no-cache" -o "$body" "https://${HOST}/changelog" && grep -qF "id=\"${EXPECTED_TAG}\"" "$body"; then
+              echo "Verified ${EXPECTED_TAG} on https://${HOST}/changelog (attempt ${attempt})"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::${EXPECTED_TAG} did not appear on https://${HOST}/changelog" >&2
+          exit 1
