@@ -379,7 +379,7 @@ pub layer std.sys.SystemStdio: std.sys.Stdio {
     fn eprintln(s: str) {
         let line = s.clone()
         line.push("\n")
-        let _ = try sys_write_err_bytes(line)
+        let _ = try write_stdio_no_sigpipe(.Stderr, line)
     }
     fn is_tty(fd: i32) -> bool {
         if fd < 0 {

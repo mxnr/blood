@@ -469,6 +469,38 @@ test "Stdio.write_out_or_broken_pipe returns false on a real closed OS pipe and 
     }
 }
 
+test "Stdio.eprintln drops a broken-pipe stderr write without raising SIGPIPE" {
+    if std.os.target_os() >= 2u8 { return }
+    provide { std.r#test.TrapChild } {
+        let status = std.r#test.run_child() {
+            if std.os.target_os() >= 2u8 { return }
+            let ok = provide { std.os.Libc, std.r#test.TrapChild, std.sys.SystemStdio } {
+                let fds = std.sys.PipePair { read: -1, write: -1 }
+                try {
+                    let _ = std.r#test.TrapChild.pipe(mut fds)?
+                    std.os.close_quiet(move std.os.from_raw(fds.read))
+                    let dup_ok = (try std.r#test.TrapChild.dup2(fds.write, 2)).is_ok()
+                    if fds.write != 2 { std.os.close_quiet(move std.os.from_raw(fds.write)) }
+                    if !dup_ok {
+                        false
+                    } else {
+                        std.sys.Stdio.eprintln("dropped line")
+                        true
+                    }
+                } catch {
+                    std.os.Errno { .. } => false,
+                }
+            }
+            if !ok {
+                provide { std.sys.ProcSys } { std.sys.ProcSys._exit(42) }
+            }
+        }?
+        let exited = (status & 127) == 0
+        let code = (status >> 8) & 255
+        assert exited && code == 0
+    }
+}
+
 priv fn stdio_probe_block_token() -> std.rt.BlockToken {
     let tok = std.rt.enter_blocking(.Syscall)
     std.rt.exit_blocking(tok)
